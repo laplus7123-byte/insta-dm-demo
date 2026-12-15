@@ -3,7 +3,9 @@
 
   python3 make_demo.py
 """
+import json
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -30,4 +32,29 @@ zero = html.replace(FUNNEL, BAR_ZERO + "\n" + FUNNEL)
 zero = zero.replace(f'<script src="demo.js?v={v}"></script>', f'<script>window.DEMO_EMPTY = true;</script>\n<script src="demo.js?v={v}"></script>')
 zero = zero.replace("（デモ）｜La plus", "（デモ・ゼロから）｜La plus")
 (HERE / "zero.html").write_text(zero, encoding="utf-8")
-print("デモを作りました:", HERE / "index.html", HERE / "zero.html")
+
+# list.html：ツールに入っている実際の候補リストとリサーチ結果（スナップショット）
+sys.path.insert(0, str(HERE.parent))
+from lib import regions, store  # noqa: E402
+
+infl = store.all_influencers()
+for x in infl:
+    x.setdefault("profile", {})
+    if not x["profile"].get("picture"):
+        x["profile"]["picture"] = f"https://influencer.tri-as.co.jp/images/pfp/{x['username']}.jpg"
+    x.pop("dm", None)
+res = {}
+for p in sorted((store.DATA / "research").glob("*.json")):
+    d = json.loads(p.read_text(encoding="utf-8"))
+    res[d["pref"]] = d
+data = {"at": store.now(), "influencers": infl, "research": res, "prefs": [p for p in regions.PREFS if p in res]}
+(HERE / "data.js").write_text("window.DEMO_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
+BAR_LIST = (f'<div class="demo-bar">実際の候補リスト（{data["at"][:10]}時点・{len(infl)}件）とリサーチ結果を見られる閲覧用ページです。'
+            'フォロワー数・ERは公開データ（インフルエンサーサーチ）の値。DM送信・返信はこのページ上の模擬です。'
+            '（<a href="./">サンプル</a>／<a href="zero.html">ゼロから</a>）</div>')
+lst = html.replace(FUNNEL, BAR_LIST + "\n" + FUNNEL)
+lst = lst.replace(f'<script src="demo.js?v={v}"></script>', f'<script src="data.js?v={v}"></script>\n<script src="demo.js?v={v}"></script>')
+lst = lst.replace("（デモ）｜La plus", "（候補リスト）｜La plus")
+lst = lst.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex, nofollow">')
+(HERE / "list.html").write_text(lst, encoding="utf-8")
+print("デモを作りました:", HERE / "index.html", HERE / "zero.html", HERE / "list.html", f"（実データ {len(infl)}件・リサーチ {len(res)}都道府県）")

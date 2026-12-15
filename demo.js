@@ -106,6 +106,12 @@ window.DEMO = true;
   hakata.messages[1] = { ...hakata.messages[1], at: fmt(recent), utc: iso(recent) };
   hakata.last_in_utc = iso(recent);
   if (window.DEMO_EMPTY) items.length = 0;
+  const REAL = window.DEMO_DATA;
+  if (REAL) {
+    items.length = 0;
+    REAL.influencers.forEach(x => items.push({ ...x, campaign_id: 'c1', events: x.events || [], history: x.history || [] }));
+    PREFS.splice(0, PREFS.length, ...REAL.prefs);
+  }
 
   function render(x, c = camp) {
     const area = x.area || x.area_auto || '';
@@ -189,6 +195,11 @@ window.DEMO = true;
     ['fashion_daily', 'ファッション', 0], ['hair_salon_official', 'ヘアサロン公式', 0], ['travel_photo', '旅の写真', 0], ['shop_official', '公式ショップ', 2],
     ['no_pr_gourmet', 'グルメ記録', 3], ['tokyo_eats', '東京グルメ', 4]];
   function makeResearch(pref) {
+    if (REAL) {
+      const d = REAL.research[pref];
+      if (!d) throw new Error(`${pref}はtri-asに地域別の特集ページがないため、このページではリサーチできません（ツール本体ではキーワード検索で探します）`);
+      return JSON.parse(JSON.stringify(d));
+    }
     const s = SLUG[pref] || 'local', short = pref === '北海道' ? pref : pref.replace(/[都府県]$/, '');
     const list = R_NAMES.map(([u, label, kind], i) => {
       const username = `${s}_${u}`;
@@ -231,14 +242,13 @@ window.DEMO = true;
       }
     }
     if (p === '/api/research') {
-      const pref = b.pref, s = SLUG[pref] || 'local';
+      const pref = b.pref;
       if (!pref) throw new Error('都道府県を選んでください');
       const d = makeResearch(pref);
+      const labels = d.queries.slice(0, -1);
       runJob(`${pref}のグルメアカウントをリサーチ`, [
-        () => log(`特集：${s} 30件（重複を除いて計 30件）`),
-        () => log(`特集（カフェ）：${s}-cafe 20件（重複を除いて計 41件）`),
-        () => log(`特集（グルメ）：${s}-gourmet 30件（重複を除いて計 55件）`),
-        () => { research[pref] = d; log(`ランキング：${s} 70件 → ${pref}：${d.items.length}件（新しい候補 ${d.items.filter(r => r.recommended).length}件）`); },
+        ...labels.map(q => () => log(`${q} を読み込み`)),
+        () => { research[pref] = d; log(`${d.queries.at(-1)} を読み込み → ${pref}：${d.items.length}件（新しい候補 ${d.items.filter(r => r.recommended && !r.registered).length}件）`); },
       ]);
       return { ok: true };
     }
