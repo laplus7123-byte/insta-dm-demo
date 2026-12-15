@@ -4,6 +4,7 @@
   python3 make_demo.py
 """
 import shutil
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -18,14 +19,15 @@ BAR_ZERO = ('<div class="demo-bar">デモ版（ゼロから）です。候補も
 shutil.copy(WEB / "app.js", HERE / "app.js")
 shutil.copy(WEB / "app.css", HERE / "app.css")
 html = (WEB / "index.html").read_text(encoding="utf-8")
-html = html.replace('href="/web/app.css"', 'href="app.css"')
-html = html.replace('<script src="/web/app.js"></script>', '<script src="demo.js"></script>\n<script src="app.js"></script>')
+v = time.strftime("%Y%m%d%H%M%S")
+html = html.replace('href="/web/app.css"', f'href="app.css?v={v}"')
+html = html.replace('<script src="/web/app.js"></script>', f'<script src="demo.js?v={v}"></script>\n<script src="app.js?v={v}"></script>')
 html = html.replace('href="/api/export.csv"', 'href="#" onclick="toast(\'デモではCSVは書き出せません\');return false"')
 html = html.replace("<title>インスタDM営業｜La plus</title>", "<title>インスタDM営業（デモ）｜La plus</title>")
 FUNNEL = '<section class="funnel" id="funnel"></section>'
 (HERE / "index.html").write_text(html.replace(FUNNEL, BAR + "\n" + FUNNEL), encoding="utf-8")
 zero = html.replace(FUNNEL, BAR_ZERO + "\n" + FUNNEL)
-zero = zero.replace('<script src="demo.js"></script>', '<script>window.DEMO_EMPTY = true;</script>\n<script src="demo.js"></script>')
+zero = zero.replace(f'<script src="demo.js?v={v}"></script>', f'<script>window.DEMO_EMPTY = true;</script>\n<script src="demo.js?v={v}"></script>')
 zero = zero.replace("（デモ）｜La plus", "（デモ・ゼロから）｜La plus")
 (HERE / "zero.html").write_text(zero, encoding="utf-8")
 print("デモを作りました:", HERE / "index.html", HERE / "zero.html")
