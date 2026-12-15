@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>インスタDM営業（デモ）｜La plus</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">インスタDM営業<small>インフルエンサーへのPR依頼</small></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="list" class="on">候補リスト</button>
+    <button data-tab="add">追加・探す</button>
+    <button data-tab="campaign">案件と文面</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+  <div class="status" id="status"></div>
+</header>
+
+<div class="demo-bar">デモ版です。架空のサンプルデータで動いています。「追加・探す」で地域を選んでリサーチ → 候補を開いて「DMを送信」→ 数秒後に返信が届き、送ったDMと返信の有無を一覧で確認できます。</div>
+<section class="funnel" id="funnel"></section>
+
+<main>
+  <!-- 候補リスト -->
+  <section class="tab on" id="tab-list">
+    <div class="bar"><div class="chips" id="stageChips"></div></div>
+    <div class="bar">
+      <input id="q" type="search" placeholder="ユーザー名・名前・メモで絞り込み">
+      <select id="fArea"><option value="">地域すべて</option></select>
+      <select id="fCamp"><option value="">案件すべて</option></select>
+      <select id="fFollowers">
+        <option value="0">フォロワーすべて</option><option value="1000">1千人以上</option><option value="5000">5千人以上</option>
+        <option value="10000">1万人以上</option><option value="30000">3万人以上</option><option value="100000">10万人以上</option>
+      </select>
+      <select id="fSort">
+        <option value="views">リール平均再生が多い順</option><option value="followers">フォロワーが多い順</option>
+        <option value="eng">エンゲージメント率が高い順</option><option value="added">追加が新しい順</option>
+      </select>
+      <span class="spacer"></span>
+      <button class="btn" id="syncInbox" title="Instagramの受信箱を読み、返信が来た相手を「返信あり」にする">受信箱を読み込む</button>
+      <button class="btn primary" id="fetchStale" title="今日まだ取得していないアカウントの数値を取る">数値を更新</button>
+      <a class="btn" href="#" onclick="toast('デモではCSVは書き出せません');return false">CSVで書き出す</a>
+    </div>
+    <div class="tablewrap">
+      <table class="list">
+        <thead><tr>
+          <th>アカウント</th><th>地域</th><th class="num">フォロワー</th><th class="num" id="thPosts">30日の投稿</th>
+          <th class="num">リール平均再生</th><th class="num">平均いいね・ER</th><th>状態</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>該当するアカウントはありません。「追加・探す」タブからユーザー名を追加してください。</p>
+    </div>
+    <p class="hint foot">リール平均再生は、直近の期間に投稿されたリールの再生数（view_count）の平均です。1本だけ伸びた投稿に引っ張られるので、中央値も一緒に見てください。ERは（平均いいね＋平均コメント）÷フォロワー。</p>
+  </section>
+
+  <!-- 追加・探す -->
+  <section class="tab" id="tab-add">
+    <div class="cols">
+      <div class="panel">
+        <h2>アカウントを追加</h2>
+        <p class="hint">ユーザー名（@付きでも可）かプロフィールのURLを、1行に1つ貼ってください。</p>
+        <textarea id="addText" rows="8" placeholder="@fukuoka_gourmet_example&#10;https://www.instagram.com/sapporo_lunch_example/"></textarea>
+        <label>地域</label>
+        <select id="addArea"><option value="">自動で推測する（プロフィールと投稿から）</option></select>
+        <label>案件</label>
+        <select id="addCamp"></select>
+        <label>メモ（任意）</label>
+        <input id="addMemo" type="text" placeholder="例：#福岡グルメ で発見">
+        <div class="row"><label class="inline"><input type="checkbox" id="addFetch" checked> 追加したらすぐ数値を取る</label></div>
+        <button class="btn primary" id="addBtn">追加する</button>
+      </div>
+      <div class="panel">
+        <h2>地域のグルメアカウントを探す</h2>
+        <p class="hint">都道府県を選んで「最新のリストを作る」を押すと、インフルエンサーサーチ（tri-as）の地域別の特集・ランキング（毎月更新）から、いまのフォロワー数・ERつきで一覧にします。登録済みのアカウントは外部データのフォロワー数も最新にします。</p>
+        <div class="row tight"><select id="findPref"></select><button class="btn primary" id="researchBtn">最新のリストを作る</button></div>
+        <p class="hint" id="researchInfo"></p>
+        <details class="more"><summary>ハッシュタグ・Googleで自分でも探す</summary><div id="findLinks" class="links"></div></details>
+        <label>見つけたアカウントをツール内で見る</label>
+        <div class="row tight"><input id="peekName" type="text" placeholder="ユーザー名かプロフィールのURL"><button class="btn" id="peekBtn">見る</button></div>
+        <p class="hint">プロフィールと最近の投稿がここで見られます。良ければそのまま追加できます。</p>
+        <p class="hint">数値が取れるのは、ビジネスアカウントかクリエイターアカウントだけです（プロフィールの名前の下に「ブロガー」「料理ブログ」などのカテゴリが出ていれば対象）。個人アカウントは追加はできますが、数値は手で見て判断してください。</p>
+      </div>
+    </div>
+    <div class="panel" id="researchPanel" hidden>
+      <div class="row tight"><h2 id="researchTitle"></h2><span class="spacer"></span><span class="hint" id="researchMeta"></span></div>
+      <div class="chips" id="researchChips"></div>
+      <div class="tablewrap">
+        <table class="list research">
+          <thead><tr><th class="ck"><input type="checkbox" id="rAll" aria-label="表示中をすべて選ぶ"></th><th>アカウント</th>
+            <th class="num">フォロワー</th><th class="num">ER</th><th>自己紹介</th><th>判定</th></tr></thead>
+          <tbody id="researchRows"></tbody>
+        </table>
+      </div>
+      <div class="bar addbar">
+        <span id="rPicked" class="hint"></span><span class="spacer"></span>
+        <select id="rCamp"></select>
+        <label class="inline"><input type="checkbox" id="rFetch" checked> 追加したらすぐ数値を取る</label>
+        <button class="btn primary" id="rAdd">選んだアカウントを候補リストに追加</button>
+      </div>
+      <p class="hint">「おすすめ」は、グルメ系で地域が合い、まだ登録していないアカウントです。最初から選んであります。プロフィールに「PRお断り」とある人・店舗や公式のアカウントは外してあります。</p>
+    </div>
+
+    <div class="panel">
+      <h2>処理の記録</h2>
+      <div class="row"><span id="jobName" class="hint"></span><span class="spacer"></span><button class="btn" id="jobStop">止める</button></div>
+      <pre class="log" id="log"></pre>
+    </div>
+  </section>
+
+  <!-- 案件と文面 -->
+  <section class="tab" id="tab-campaign">
+    <div class="bar"><div class="chips" id="campChips"></div><button class="btn" id="campNew">案件を追加</button></div>
+    <div class="cols">
+      <div class="panel editor" id="campForm"></div>
+      <div class="panel">
+        <h2>文面の見本</h2>
+        <p class="hint">相手ごとの「呼び名」「地域」「ひとこと」は、候補リストの詳細で入れたものが入ります。</p>
+        <div id="campMissing"></div>
+        <pre class="preview" id="campPreview"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="tab settings" id="tab-settings">
+    <div class="panel">
+      <h2>Instagram APIとの接続</h2>
+      <p class="hint">相手のフォロワー数・投稿の数値と、DMの受信・返信は、Meta公式のAPIで行います。自分のInstagramをプロアカウントにして、Facebookページとつなぐ必要があります。手順は下の「最初に1回だけやること」。</p>
+      <div class="kv">
+        <label>アクセストークン</label><input id="cToken" type="password" autocomplete="off">
+        <label>自分のアカウントID</label><div class="row tight"><input id="cIgId" type="text"><button class="btn" id="findIg">IDを調べる</button></div>
+        <label>自分のユーザー名</label><input id="cIgName" type="text">
+        <label>APIのバージョン</label><input id="cVer" type="text">
+        <label>アプリID（任意）</label><input id="cAppId" type="text">
+        <label>app secret（任意）</label><input id="cAppSecret" type="password" autocomplete="off">
+      </div>
+      <div id="igAccounts"></div>
+      <p class="hint" id="tokenInfo"></p>
+      <p class="hint" id="inboxInfo"></p>
+      <div class="actions">
+        <button class="btn primary" id="saveConfig">保存</button>
+        <button class="btn" id="exchange" title="アプリIDとapp secretがあると、約60日使えるトークンに交換できます">長期トークンに交換</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>ルール</h2>
+      <div class="kv">
+        <label>数値を見る期間</label><div><input id="rPeriod" type="number" min="7" max="90"> 日</div>
+        <label>1日に送るDMの上限</label><div><input id="rLimit" type="number" min="1"> 件（初めは10〜20件。急に増やすと制限がかかります）</div>
+        <label>再送の目安</label><div><input id="rFollow" type="number" min="1"> 日たっても返信がなければ「再送の目安」に出す</div>
+        <label>取得の間隔</label><div><input id="rWait" type="number" min="1"> 秒（APIの回数制限：1時間に約200回）</div>
+        <label>受信箱を読む間隔</label><div><input id="rInbox" type="number" min="0"> 分ごと（0で自動では読まない）</div>
+      </div>
+      <div class="actions"><button class="btn primary" id="saveRules">保存</button></div>
+    </div>
+    <div class="panel">
+      <h2>最初に1回だけやること（20分ほど）</h2>
+      <ol class="steps">
+        <li>送信に使うInstagramを「プロアカウント（ビジネスかクリエイター）」に切り替える（アプリの設定 → アカウントの種類とツール）。</li>
+        <li>Facebookページを1つ用意し、そのページとInstagramをつなぐ（Metaビジネススイート → 設定 → Instagramアカウント）。</li>
+        <li><a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</a> でアプリを作る（種類は「ビジネス」）。「Instagram API（Facebookログイン）」を追加する。</li>
+        <li><a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">グラフAPIエクスプローラ</a> で、作ったアプリを選び、権限 instagram_basic・instagram_manage_insights・instagram_manage_messages・pages_show_list・pages_read_engagement・pages_manage_metadata を付けて「Generate Access Token」。出たトークンを上の欄に貼って保存。</li>
+        <li>「IDを調べる」で自分のInstagramを選ぶ → 保存。</li>
+        <li>そのままだと1〜2時間で切れるので、アプリの「設定 → ベーシック」のアプリIDとapp secretを入れて「長期トークンに交換」（約60日）。切れたら4からやり直し。</li>
+        <li>DMの受信・返信を使うには、Instagramアプリの「設定 → メッセージと返信 → 接続されているツール → メッセージへのアクセスを許可」をオンにする。</li>
+      </ol>
+      <h2 class="mt">DMの受信・返信について</h2>
+      <ul class="steps">
+        <li>Instagramの決まりで、APIから送れるのは相手からメッセージが来た会話だけです。最初のDMは今までどおり「コピーしてDMを開く」からInstagramで送ります。</li>
+        <li>相手の最後のメッセージから24時間は普通の返信、7日までは「担当者の返信」として送れます。7日を過ぎるとInstagramのアプリからしか送れません。</li>
+        <li>自分以外の相手とやり取りするには、Metaのアプリ審査（instagram_manage_messages の Advanced Access と Human Agent）とビジネス認証が要ります。審査が通るまでは、アプリに役割（テスター等）を付けたアカウントとしか動きません。</li>
+        <li>受信箱は設定した間隔で自動で読みます。Instagramで送ったDMも受信箱から見つけて「DM送信済み」にします。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<!-- 詳細 -->
+<aside class="drawer" id="drawer" hidden><div class="drawer-in" id="detail"></div></aside>
+<div class="viewer" id="viewer" hidden><div class="viewer-in" id="viewerIn"></div></div>
+<div class="toast" id="toast" hidden></div>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
