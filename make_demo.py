@@ -3,6 +3,7 @@
 
   python3 make_demo.py
 """
+import datetime
 import json
 import shutil
 import sys
@@ -37,12 +38,48 @@ zero = zero.replace("（デモ）｜La plus", "（デモ・ゼロから）｜La 
 sys.path.insert(0, str(HERE.parent))
 from lib import regions, store  # noqa: E402
 
+from lib.ig import PR_RE  # noqa: E402
+
+TRI = store.DATA / "tri_profiles.json"
+tri = json.loads(TRI.read_text(encoding="utf-8")) if TRI.exists() else {}
+
+
+def from_tri(x, t):
+    """fetch_profiles.py で取ったインフルエンサーサーチの個別ページの値を、ツールの数値の形にする。
+    リール再生数は載っていないので空のまま。30日の投稿は、そのアカウントの最新投稿から30日分を数える。"""
+    posts = t.get("posts") or []
+    since = (datetime.date.fromisoformat(posts[0]["date"]) - datetime.timedelta(days=30)).isoformat() if posts else ""
+    recent = [p for p in posts if p["date"] > since]
+    ref = x.get("ref") or {}
+    x["profile"] = {**x.get("profile", {}), "name": t.get("name") or x.get("profile", {}).get("name", ""),
+                    "biography": t.get("bio", ""), "followers": t.get("followers"), "follows": t.get("follows"),
+                    "media_count": t.get("media_count")}
+    x["metrics"] = {
+        "period_days": 30, "followers": ref.get("followers") or t.get("followers"),
+        "posts": len(recent), "reels": "—", "views_avg": None, "views_median": None, "view_rate": None,
+        "likes_avg": t.get("likes_avg"), "likes_hidden": t.get("likes_hidden", False), "comments_avg": t.get("comments_avg"),
+        "eng_rate": ref.get("er") if ref.get("er") is not None else t.get("er"),
+        "pr_posts": sum(1 for p in recent if PR_RE.search(p.get("caption") or "")),
+        "last_post": posts[0]["date"] if posts else "",
+    }
+    x["posts"] = [{"id": f"{x['username']}-{i}", "permalink": p["permalink"], "date": p["date"], "type": "",
+                   "views": None, "likes": p["likes"], "comments": p["comments"], "caption": p["caption"],
+                   "in_period": p["date"] > since, "pr": bool(PR_RE.search(p["caption"] or "")), "thumb": ""}
+                  for i, p in enumerate(posts)]
+    x["fetched_at"] = f"{t.get('as_of') or ''}時点（インフルエンサーサーチ）"
+
+
 infl = store.all_influencers()
+filled = 0
 for x in infl:
     x.setdefault("profile", {})
     if not x["profile"].get("picture"):
         x["profile"]["picture"] = f"https://influencer.tri-as.co.jp/images/pfp/{x['username']}.jpg"
     x.pop("dm", None)
+    t = tri.get(x["username"])
+    if not x.get("metrics") and t and not t.get("missing"):
+        from_tri(x, t)
+        filled += 1
 res = {}
 for p in sorted((store.DATA / "research").glob("*.json")):
     d = json.loads(p.read_text(encoding="utf-8"))
@@ -50,10 +87,12 @@ for p in sorted((store.DATA / "research").glob("*.json")):
 data = {"at": store.now(), "influencers": infl, "research": res, "prefs": [p for p in regions.PREFS if p in res]}
 (HERE / "data.js").write_text("window.DEMO_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
 BAR_LIST = (f'<div class="demo-bar">実際の候補リスト（{data["at"][:10]}時点・{len(infl)}件）とリサーチ結果を見られる閲覧用ページです。'
-            'フォロワー数・ERは公開データ（インフルエンサーサーチ）の値。DM送信・返信はこのページ上の模擬です。'
+            f'数値は公開データ（インフルエンサーサーチ）の値で、{filled}件は投稿数・平均いいね・直近10投稿まで入っています。'
+            'リール再生数はAPI連携後に取得します。DM送信・返信はこのページ上の模擬です。'
             '（<a href="./">サンプル</a>／<a href="zero.html">ゼロから</a>）</div>')
 lst = html.replace(FUNNEL, BAR_LIST + "\n" + FUNNEL)
-lst = lst.replace(f'<script src="demo.js?v={v}"></script>', f'<script src="data.js?v={v}"></script>\n<script src="demo.js?v={v}"></script>')
+lst = lst.replace(f'<script src="demo.js?v={v}"></script>', f'<script src="data.js?v={v}"></script>\n<script src="demo.js?v={v}"></script>\n'
+                  "<script>document.getElementById('fSort').value = 'followers';</script>")
 lst = lst.replace("（デモ）｜La plus", "（候補リスト）｜La plus")
 lst = lst.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex, nofollow">')
 (HERE / "list.html").write_text(lst, encoding="utf-8")
