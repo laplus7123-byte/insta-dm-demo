@@ -94,6 +94,11 @@ lst = html.replace(FUNNEL, BAR_LIST + "\n" + FUNNEL)
 lst = lst.replace(f'<script src="demo.js?v={v}"></script>', f'<script src="data.js?v={v}"></script>\n<script src="demo.js?v={v}"></script>\n'
                   "<script>document.getElementById('fSort').value = 'followers';</script>")
 lst = lst.replace("（デモ）｜La plus", "（候補リスト）｜La plus")
+LIST_CSS = ("<style>@media (max-width: 800px) {"
+            " table.list td:nth-child(5) { display: none !important; }"
+            " table.list td:nth-child(6) { display: block; text-align: left; }"
+            " table.list td:nth-child(6)::before { content: '平均いいね'; display: block; color: var(--gray); font-size: 11px; } }</style>")
+lst = lst.replace("</head>", LIST_CSS + "\n</head>")
 lst = lst.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex, nofollow">')
 (HERE / "list.html").write_text(lst, encoding="utf-8")
 print("デモを作りました:", HERE / "index.html", HERE / "zero.html", HERE / "list.html", f"（実データ {len(infl)}件・リサーチ {len(res)}都道府県）")
