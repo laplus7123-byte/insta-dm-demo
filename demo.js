@@ -105,6 +105,7 @@ window.DEMO = true;
   const recent = ago(0, 3);
   hakata.messages[1] = { ...hakata.messages[1], at: fmt(recent), utc: iso(recent) };
   hakata.last_in_utc = iso(recent);
+  if (window.DEMO_EMPTY) items.length = 0;
 
   function render(x, c = camp) {
     const area = x.area || x.area_auto || '';
